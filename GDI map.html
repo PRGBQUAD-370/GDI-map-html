@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>GDI Effect with 4-Bit Bass @ 50BPM / 20Hz</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: black;
+    }
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+<canvas id="gdiCanvas"></canvas>
+<script>
+  const canvas = document.getElementById('gdiCanvas');
+  const ctx = canvas.getContext('2d');
+  let w = canvas.width = window.innerWidth;
+  let h = canvas.height = window.innerHeight;
+  let running = true;
+
+  window.addEventListener('resize', () => {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  });
+
+  function getRandomColor() {
+    return `rgb(${Math.floor(Math.random() * 256)}, ${
+                    Math.floor(Math.random() * 256)}, ${
+                    Math.floor(Math.random() * 256)})`;
+  }
+
+  function drawEffect() {
+    for (let i = 0; i < 100; i++) {
+      ctx.fillStyle = getRandomColor();
+      const x = Math.random() * w;
+      const y = Math.random() * h;
+      const width = Math.random() * 200;
+      const height = Math.random() * 100;
+      ctx.fillRect(x, y, width, height);
+    }
+  }
+
+  function animate() {
+    if (running) {
+      drawEffect();
+    }
+    requestAnimationFrame(animate);
+  }
+
+  // Audio
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  let glitchInterval;
+  let bassBeatInterval = null;
+
+  function play4BitBassPulse() {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(20, audioCtx.currentTime); // Deepest bass
+    gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.3);
+  }
+
+  function startNoise() {
+    stopNoise();
+
+    glitchInterval = setInterval(() => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = ['square', 'sawtooth'][Math.floor(Math.random() * 2)];
+      osc.frequency.setValueAtTime(200 + Math.random() * 1500, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.05);
+    }, 120);
+
+    // 50 BPM = 1200ms per beat
+    bassBeatInterval = setInterval(() => {
+      play4BitBassPulse();
+    }, 1200);
+  }
+
+  function stopNoise() {
+    clearInterval(glitchInterval);
+    clearInterval(bassBeatInterval);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      running = !running;
+      if (running) {
+        startNoise();
+      } else {
+        stopNoise();
+        ctx.clearRect(0, 0, w, h);
+      }
+    }
+  });
+
+  animate();
+  startNoise();
+</script>
+</body>
+</html>
